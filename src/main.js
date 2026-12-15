@@ -1,42 +1,27 @@
 
+import { Ball } from "./objects/Ball.js";
+import { Paddle } from "./objects/Paddle.js";
+
+// ============================
+// CANVAS
+// ============================
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 // ============================
-// BALL
+// CREATE GAME OBJECTS
 // ============================
 
-const ball = {
-    x: 450,
-    y: 250,
-    radius: 12,
-    speedX: 5,
-    speedY: 3
-};
+const ball = new Ball(canvas);
 
-// ============================
-// PLAYER PADDLE
-// ============================
+const player = new Paddle(
+    30, 200, 15, 100, 7, "#a78bfa"
+);
 
-const paddle = {
-    x: 30,
-    y: 200,
-    width: 15,
-    height: 100,
-    speed: 7
-};
-
-// ============================
-// COMPUTER PADDLE
-// ============================
-
-const opponent = {
-    x: canvas.width - 45,
-    y: 200,
-    width: 15,
-    height: 100,
-    speed: 4
-};
+const opponent = new Paddle(
+    canvas.width - 45, 200, 15, 100, 4, "#fb7185"
+);
 
 // ============================
 // SCORE SYSTEM
@@ -70,44 +55,35 @@ document.addEventListener("keyup", (event) => {
 });
 
 // ============================
-// BALL RESET
+// COLLISION DETECTION
 // ============================
 
-function resetBall(direction) {
-    ball.x = canvas.width / 2;
-    ball.y = canvas.height / 2;
-
-    ball.speedX = 5 * direction;
-    ball.speedY = Math.random() < 0.5 ? 3 : -3;
-}
-
-// ============================
-// PADDLE COLLISION
-// ============================
-
-function checkCollision(currentPaddle) {
+function checkCollision(paddle) {
 
     const hit =
-        ball.x + ball.radius >= currentPaddle.x &&
-        ball.x - ball.radius <= currentPaddle.x + currentPaddle.width &&
-        ball.y + ball.radius >= currentPaddle.y &&
-        ball.y - ball.radius <= currentPaddle.y + currentPaddle.height;
+        ball.x + ball.radius >= paddle.x &&
+        ball.x - ball.radius <= paddle.x + paddle.width &&
+        ball.y + ball.radius >= paddle.y &&
+        ball.y - ball.radius <= paddle.y + paddle.height;
 
     if (!hit) return;
 
-    if (currentPaddle === paddle && ball.speedX >= 0) return;
-    if (currentPaddle === opponent && ball.speedX <= 0) return;
+    if (paddle === player && ball.speedX >= 0) return;
+    if (paddle === opponent && ball.speedX <= 0) return;
 
-    if (currentPaddle === paddle) {
-        ball.x = currentPaddle.x + currentPaddle.width + ball.radius;
+    // Push ball outside paddle
+    if (paddle === player) {
+        ball.x = paddle.x + paddle.width + ball.radius;
     } else {
-        ball.x = currentPaddle.x - ball.radius;
+        ball.x = paddle.x - ball.radius;
     }
 
     ball.speedX *= -1;
 
-    const center = currentPaddle.y + currentPaddle.height / 2;
-    const hitPosition = (ball.y - center) / (currentPaddle.height / 2);
+    const center = paddle.y + paddle.height / 2;
+
+    const hitPosition =
+        (ball.y - center) / (paddle.height / 2);
 
     ball.speedY = hitPosition * 5;
 }
@@ -118,65 +94,30 @@ function checkCollision(currentPaddle) {
 
 function update() {
 
-    // Stop game when someone wins
-    if (playerScore >= winningScore || opponentScore >= winningScore) {
-        return;
-    }
+    if (
+        playerScore >= winningScore ||
+        opponentScore >= winningScore
+    ) return;
 
-    // Move ball
-    ball.x += ball.speedX;
-    ball.y += ball.speedY;
+    ball.update();
 
-    // Top and bottom collision
-    if (ball.y - ball.radius <= 0) {
-        ball.y = ball.radius;
-        ball.speedY = Math.abs(ball.speedY);
-    }
+    player.movePlayer(keys, canvas.height);
 
-    if (ball.y + ball.radius >= canvas.height) {
-        ball.y = canvas.height - ball.radius;
-        ball.speedY = -Math.abs(ball.speedY);
-    }
+    opponent.followBall(ball, canvas.height);
 
-    // Player movement
-    if (keys.ArrowUp) paddle.y -= paddle.speed;
-    if (keys.ArrowDown) paddle.y += paddle.speed;
-
-    paddle.y = Math.max(
-        0,
-        Math.min(canvas.height - paddle.height, paddle.y)
-    );
-
-    // Computer movement
-    const opponentCenter = opponent.y + opponent.height / 2;
-
-    if (opponentCenter < ball.y - 10) {
-        opponent.y += opponent.speed;
-    }
-
-    if (opponentCenter > ball.y + 10) {
-        opponent.y -= opponent.speed;
-    }
-
-    opponent.y = Math.max(
-        0,
-        Math.min(canvas.height - opponent.height, opponent.y)
-    );
-
-    // Paddle collisions
-    checkCollision(paddle);
+    checkCollision(player);
     checkCollision(opponent);
 
-    // PLAYER SCORES
+    // Player scores
     if (ball.x - ball.radius > canvas.width) {
         playerScore++;
-        resetBall(-1);
+        ball.reset(-1);
     }
 
-    // COMPUTER SCORES
+    // Computer scores
     if (ball.x + ball.radius < 0) {
         opponentScore++;
-        resetBall(1);
+        ball.reset(1);
     }
 }
 
@@ -186,9 +127,7 @@ function update() {
 
 function drawScoreboard() {
 
-    ctx.shadowBlur = 0;
     ctx.textAlign = "center";
-
     ctx.font = "bold 42px Arial";
 
     ctx.fillStyle = "#38bdf8";
@@ -224,16 +163,18 @@ function draw() {
 
     ctx.setLineDash([]);
 
-    // Side boundaries
+    // Left boundary
+    ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 3;
 
-    ctx.strokeStyle = "#38bdf8";
     ctx.beginPath();
     ctx.moveTo(5, 0);
     ctx.lineTo(5, canvas.height);
     ctx.stroke();
 
+    // Right boundary
     ctx.strokeStyle = "#fb7185";
+
     ctx.beginPath();
     ctx.moveTo(canvas.width - 5, 0);
     ctx.lineTo(canvas.width - 5, canvas.height);
@@ -242,43 +183,21 @@ function draw() {
     // Scoreboard
     drawScoreboard();
 
-    // Ball
-    ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    // Game objects
+    ball.draw(ctx);
+    player.draw(ctx);
+    opponent.draw(ctx);
 
-    ctx.fillStyle = "#38bdf8";
-    ctx.shadowColor = "#38bdf8";
-    ctx.shadowBlur = 20;
-    ctx.fill();
+    // Winner
+    if (
+        playerScore >= winningScore ||
+        opponentScore >= winningScore
+    ) {
 
-    // Player paddle
-    ctx.fillStyle = "#a78bfa";
-    ctx.shadowColor = "#a78bfa";
-
-    ctx.fillRect(
-        paddle.x,
-        paddle.y,
-        paddle.width,
-        paddle.height
-    );
-
-    // Computer paddle
-    ctx.fillStyle = "#fb7185";
-    ctx.shadowColor = "#fb7185";
-
-    ctx.fillRect(
-        opponent.x,
-        opponent.y,
-        opponent.width,
-        opponent.height
-    );
-
-    ctx.shadowBlur = 0;
-
-    // Winner message
-    if (playerScore >= winningScore || opponentScore >= winningScore) {
-
-        const winner = playerScore >= winningScore ? "PLAYER WINS!" : "COMPUTER WINS!";
+        const winner =
+            playerScore >= winningScore
+                ? "PLAYER WINS!"
+                : "COMPUTER WINS!";
 
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 38px Arial";
@@ -297,6 +216,7 @@ function draw() {
 // ============================
 
 function gameLoop() {
+
     update();
     draw();
 
