@@ -39,6 +39,15 @@ const opponent = {
 };
 
 // ============================
+// SCORE SYSTEM
+// ============================
+
+let playerScore = 0;
+let opponentScore = 0;
+
+const winningScore = 5;
+
+// ============================
 // KEYBOARD INPUT
 // ============================
 
@@ -61,6 +70,18 @@ document.addEventListener("keyup", (event) => {
 });
 
 // ============================
+// BALL RESET
+// ============================
+
+function resetBall(direction) {
+    ball.x = canvas.width / 2;
+    ball.y = canvas.height / 2;
+
+    ball.speedX = 5 * direction;
+    ball.speedY = Math.random() < 0.5 ? 3 : -3;
+}
+
+// ============================
 // PADDLE COLLISION
 // ============================
 
@@ -74,26 +95,17 @@ function checkCollision(currentPaddle) {
 
     if (!hit) return;
 
-    // Prevent repeated collision
-    if (
-        currentPaddle === paddle && ball.speedX >= 0
-    ) return;
+    if (currentPaddle === paddle && ball.speedX >= 0) return;
+    if (currentPaddle === opponent && ball.speedX <= 0) return;
 
-    if (
-        currentPaddle === opponent && ball.speedX <= 0
-    ) return;
-
-    // Push ball outside paddle
     if (currentPaddle === paddle) {
         ball.x = currentPaddle.x + currentPaddle.width + ball.radius;
     } else {
         ball.x = currentPaddle.x - ball.radius;
     }
 
-    // Reverse ball direction
     ball.speedX *= -1;
 
-    // Calculate bounce angle
     const center = currentPaddle.y + currentPaddle.height / 2;
     const hitPosition = (ball.y - center) / (currentPaddle.height / 2);
 
@@ -105,6 +117,11 @@ function checkCollision(currentPaddle) {
 // ============================
 
 function update() {
+
+    // Stop game when someone wins
+    if (playerScore >= winningScore || opponentScore >= winningScore) {
+        return;
+    }
 
     // Move ball
     ball.x += ball.speedX;
@@ -122,13 +139,8 @@ function update() {
     }
 
     // Player movement
-    if (keys.ArrowUp) {
-        paddle.y -= paddle.speed;
-    }
-
-    if (keys.ArrowDown) {
-        paddle.y += paddle.speed;
-    }
+    if (keys.ArrowUp) paddle.y -= paddle.speed;
+    if (keys.ArrowDown) paddle.y += paddle.speed;
 
     paddle.y = Math.max(
         0,
@@ -155,13 +167,41 @@ function update() {
     checkCollision(paddle);
     checkCollision(opponent);
 
-    // Reset ball when it passes a paddle
-    if (ball.x + ball.radius < 0 || ball.x - ball.radius > canvas.width) {
-        ball.x = canvas.width / 2;
-        ball.y = canvas.height / 2;
-        ball.speedX = ball.x < 0 ? 5 : -5;
-        ball.speedY = 3;
+    // PLAYER SCORES
+    if (ball.x - ball.radius > canvas.width) {
+        playerScore++;
+        resetBall(-1);
     }
+
+    // COMPUTER SCORES
+    if (ball.x + ball.radius < 0) {
+        opponentScore++;
+        resetBall(1);
+    }
+}
+
+// ============================
+// DRAW SCOREBOARD
+// ============================
+
+function drawScoreboard() {
+
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "center";
+
+    ctx.font = "bold 42px Arial";
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText(playerScore, canvas.width / 2 - 70, 55);
+
+    ctx.fillStyle = "#fb7185";
+    ctx.fillText(opponentScore, canvas.width / 2 + 70, 55);
+
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#94a3b8";
+
+    ctx.fillText("PLAYER", canvas.width / 2 - 70, 80);
+    ctx.fillText("COMPUTER", canvas.width / 2 + 70, 80);
 }
 
 // ============================
@@ -184,22 +224,23 @@ function draw() {
 
     ctx.setLineDash([]);
 
-    // Left boundary
-    ctx.strokeStyle = "#38bdf8";
+    // Side boundaries
     ctx.lineWidth = 3;
 
+    ctx.strokeStyle = "#38bdf8";
     ctx.beginPath();
     ctx.moveTo(5, 0);
     ctx.lineTo(5, canvas.height);
     ctx.stroke();
 
-    // Right boundary
     ctx.strokeStyle = "#fb7185";
-
     ctx.beginPath();
     ctx.moveTo(canvas.width - 5, 0);
     ctx.lineTo(canvas.width - 5, canvas.height);
     ctx.stroke();
+
+    // Scoreboard
+    drawScoreboard();
 
     // Ball
     ctx.beginPath();
@@ -233,6 +274,22 @@ function draw() {
     );
 
     ctx.shadowBlur = 0;
+
+    // Winner message
+    if (playerScore >= winningScore || opponentScore >= winningScore) {
+
+        const winner = playerScore >= winningScore ? "PLAYER WINS!" : "COMPUTER WINS!";
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 38px Arial";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            winner,
+            canvas.width / 2,
+            canvas.height / 2
+        );
+    }
 }
 
 // ============================
