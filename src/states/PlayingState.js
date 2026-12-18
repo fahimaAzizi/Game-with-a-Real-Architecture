@@ -1,0 +1,124 @@
+
+import { Ball } from "../entities/Ball.js";
+import { Paddle } from "../entities/Paddle.js";
+import { Collision } from "../utils/Collision.js";
+
+export class PlayingState {
+    constructor(ctx, canvas, inputManager, onGameOver, difficulty = "normal") {
+        this.ctx = ctx;
+        this.canvas = canvas;
+        this.inputManager = inputManager;
+        this.onGameOver = onGameOver;
+        this.difficulty = difficulty;
+
+        this.winningScore = 5;
+
+        this.playerScore = 0;
+        this.opponentScore = 0;
+
+        this.ball = new Ball(canvas);
+
+        this.player = new Paddle(
+            30, 200, 15, 100, 7, "#a78bfa"
+        );
+
+        const aiSpeed = {
+            easy: 2.5,
+            normal: 4,
+            hard: 5.5
+        };
+
+        this.opponent = new Paddle(
+            canvas.width - 45,
+            200,
+            15,
+            100,
+            aiSpeed[difficulty] ?? 4,
+            "#fb7185"
+        );
+    }
+
+    enter() {
+        console.log("Playing State: Entered");
+    }
+
+    update() {
+        this.ball.update();
+
+        this.player.movePlayer(
+            this.inputManager.getKeys(),
+            this.canvas.height
+        );
+
+        this.opponent.moveAI(this.ball, this.canvas.height);
+
+        Collision.resolvePaddle(this.ball, this.player, "left");
+        Collision.resolvePaddle(this.ball, this.opponent, "right");
+
+        // Player scores when the ball passes the opponent.
+        if (this.ball.x - this.ball.radius > this.canvas.width) {
+            this.playerScore++;
+            this.ball.reset(-1);
+        }
+
+        // Opponent scores when the ball passes the player.
+        if (this.ball.x + this.ball.radius < 0) {
+            this.opponentScore++;
+            this.ball.reset(1);
+        }
+
+        if (
+            this.playerScore >= this.winningScore ||
+            this.opponentScore >= this.winningScore
+        ) {
+            const winner =
+                this.playerScore >= this.winningScore
+                    ? "PLAYER"
+                    : "COMPUTER";
+
+            this.onGameOver(winner, this.playerScore, this.opponentScore);
+        }
+    }
+
+    draw() {
+        const ctx = this.ctx;
+
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        // Center line
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(this.canvas.width / 2, 0);
+        ctx.lineTo(this.canvas.width / 2, this.canvas.height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Scoreboard
+        ctx.textAlign = "center";
+        ctx.font = "bold 42px Arial";
+
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText(this.playerScore, this.canvas.width / 2 - 70, 55);
+
+        ctx.fillStyle = "#fb7185";
+        ctx.fillText(this.opponentScore, this.canvas.width / 2 + 70, 55);
+
+        ctx.font = "14px Arial";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("PLAYER", this.canvas.width / 2 - 70, 80);
+        ctx.fillText("COMPUTER", this.canvas.width / 2 + 70, 80);
+
+        // Game objects
+        this.ball.draw(ctx);
+        this.player.draw(ctx);
+        this.opponent.draw(ctx);
+
+        ctx.textAlign = "left";
+    }
+
+    exit() {
+        console.log("Playing State: Exited");
+    }
+}
