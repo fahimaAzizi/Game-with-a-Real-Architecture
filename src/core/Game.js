@@ -32,16 +32,19 @@ export class Game {
         window.addEventListener("keydown", this.handleKeyDown);
     }
 
-    createMenuState() {
-        const menu = new MenuState(
-            this.ctx,
-            this.canvas,
-            () => this.openDifficultyMenu()
-        );
+   
+createMenuState() {
+    const menu = new MenuState(
+        this.ctx,
+        this.canvas,
+        () => this.openDifficultyMenu(),
+        this.highScoreManager
+    );
 
-        this.stateManager.addState(GameState.MENU, menu);
-        this.changeState(GameState.MENU);
-    }
+    this.stateManager.addState(GameState.MENU, menu);
+    this.changeState(GameState.MENU);
+}
+
 
     openDifficultyMenu() {
         const difficulty = new DifficultyState(
