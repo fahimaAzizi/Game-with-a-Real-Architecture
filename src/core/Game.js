@@ -3,7 +3,7 @@ import { GameState } from "./GameState.js";
 import { StateManager } from "./StateManager.js";
 import { InputManager } from "./InputManager.js";
 import { HighScoreManager } from "./HighScoreManager.js";
-
+import { PausedState } from "../states/PausedState.js";
 import { MenuState } from "../states/MenuState.js";
 import { DifficultyState } from "../states/DifficultyState.js";
 import { PlayingState } from "../states/PlayingState.js";
@@ -65,6 +65,28 @@ createMenuState() {
 
         this.changeState("DIFFICULTY");
     }
+
+pauseGame() {
+    if (this.currentStateName !== GameState.PLAYING) return;
+
+    const paused = new PausedState(
+        this.ctx,
+        this.canvas,
+        () => this.resumeGame(),
+        () => this.changeState(GameState.MENU)
+    );
+
+    this.stateManager.addState("PAUSED", paused);
+    this.changeState("PAUSED");
+}
+
+resumeGame() {
+    if (this.currentStateName !== "PAUSED") return;
+
+    // Return to the same PlayingState object.
+    this.changeState(GameState.PLAYING);
+}
+
 
     startGame(difficulty = this.currentDifficulty) {
         this.currentDifficulty = difficulty;
@@ -150,6 +172,29 @@ createMenuState() {
                 state.onMenu();
             }
         }
+        if (
+    this.currentStateName === GameState.PLAYING &&
+    event.key.toLowerCase() === "p"
+) {
+    this.pauseGame();
+    return;
+}
+
+if (
+    this.currentStateName === "PAUSED" &&
+    event.key.toLowerCase() === "p"
+) {
+    this.resumeGame();
+    return;
+}
+
+if (
+    this.currentStateName === "PAUSED" &&
+    event.key === "Escape"
+) {
+    this.changeState(GameState.MENU);
+    return;
+}
     }
 
     gameLoop(timestamp) {
