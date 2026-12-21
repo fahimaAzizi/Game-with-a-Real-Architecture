@@ -4,12 +4,19 @@ import { Paddle } from "../entities/Paddle.js";
 import { Collision } from "../utils/Collision.js";
 
 export class PlayingState {
-    constructor(ctx, canvas, inputManager, onGameOver, difficulty = "normal") {
+    constructor(
+        ctx,
+        canvas,
+        inputManager,
+        onGameOver,
+        difficulty = "normal",
+        soundManager
+    ) {
         this.ctx = ctx;
         this.canvas = canvas;
         this.inputManager = inputManager;
         this.onGameOver = onGameOver;
-        this.difficulty = difficulty;
+        this.soundManager = soundManager;
 
         this.winningScore = 5;
 
@@ -43,30 +50,60 @@ export class PlayingState {
     }
 
     update() {
+        // Detect wall collisions before the ball moves.
+        const hitWall =
+            (this.ball.y - this.ball.radius <= 0 &&
+                this.ball.speedY < 0) ||
+            (this.ball.y + this.ball.radius >= this.canvas.height &&
+                this.ball.speedY > 0);
+
         this.ball.update();
+
+        if (hitWall) {
+            this.soundManager?.wallHit();
+        }
 
         this.player.movePlayer(
             this.inputManager.getKeys(),
             this.canvas.height
         );
 
-        this.opponent.moveAI(this.ball, this.canvas.height);
+        this.opponent.moveAI(
+            this.ball,
+            this.canvas.height
+        );
 
-        Collision.resolvePaddle(this.ball, this.player, "left");
-        Collision.resolvePaddle(this.ball, this.opponent, "right");
+        const playerHit = Collision.resolvePaddle(
+            this.ball,
+            this.player,
+            "left"
+        );
 
-        // Player scores when the ball passes the opponent.
+        const opponentHit = Collision.resolvePaddle(
+            this.ball,
+            this.opponent,
+            "right"
+        );
+
+        if (playerHit || opponentHit) {
+            this.soundManager?.paddleHit();
+        }
+
+        // Player scores.
         if (this.ball.x - this.ball.radius > this.canvas.width) {
             this.playerScore++;
+            this.soundManager?.playerScored();
             this.ball.reset(-1);
         }
 
-        // Opponent scores when the ball passes the player.
+        // Computer scores.
         if (this.ball.x + this.ball.radius < 0) {
             this.opponentScore++;
+            this.soundManager?.opponentScored();
             this.ball.reset(1);
         }
 
+        // Check winner.
         if (
             this.playerScore >= this.winningScore ||
             this.opponentScore >= this.winningScore
@@ -76,41 +113,70 @@ export class PlayingState {
                     ? "PLAYER"
                     : "COMPUTER";
 
-            this.onGameOver(winner, this.playerScore, this.opponentScore);
+            this.onGameOver(
+                winner,
+                this.playerScore,
+                this.opponentScore
+            );
         }
     }
 
     draw() {
         const ctx = this.ctx;
 
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.clearRect(
+            0,
+            0,
+            this.canvas.width,
+            this.canvas.height
+        );
 
-        // Center line
+        // Center line.
         ctx.strokeStyle = "#334155";
         ctx.lineWidth = 2;
         ctx.setLineDash([10, 10]);
+
         ctx.beginPath();
         ctx.moveTo(this.canvas.width / 2, 0);
         ctx.lineTo(this.canvas.width / 2, this.canvas.height);
         ctx.stroke();
+
         ctx.setLineDash([]);
 
-        // Scoreboard
+        // Scoreboard.
         ctx.textAlign = "center";
         ctx.font = "bold 42px Arial";
 
         ctx.fillStyle = "#38bdf8";
-        ctx.fillText(this.playerScore, this.canvas.width / 2 - 70, 55);
+        ctx.fillText(
+            this.playerScore,
+            this.canvas.width / 2 - 70,
+            55
+        );
 
         ctx.fillStyle = "#fb7185";
-        ctx.fillText(this.opponentScore, this.canvas.width / 2 + 70, 55);
+        ctx.fillText(
+            this.opponentScore,
+            this.canvas.width / 2 + 70,
+            55
+        );
 
         ctx.font = "14px Arial";
         ctx.fillStyle = "#94a3b8";
-        ctx.fillText("PLAYER", this.canvas.width / 2 - 70, 80);
-        ctx.fillText("COMPUTER", this.canvas.width / 2 + 70, 80);
 
-        // Game objects
+        ctx.fillText(
+            "PLAYER",
+            this.canvas.width / 2 - 70,
+            80
+        );
+
+        ctx.fillText(
+            "COMPUTER",
+            this.canvas.width / 2 + 70,
+            80
+        );
+
+        // Draw game objects.
         this.ball.draw(ctx);
         this.player.draw(ctx);
         this.opponent.draw(ctx);

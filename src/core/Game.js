@@ -1,4 +1,4 @@
-
+import { SoundManager } from "./SoundManager.js";
 import { GameState } from "./GameState.js";
 import { StateManager } from "./StateManager.js";
 import { InputManager } from "./InputManager.js";
@@ -13,6 +13,7 @@ export class Game {
     constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext("2d");
+        this.soundManager = new SoundManager();
 
         this.stateManager = new StateManager();
         this.inputManager = new InputManager();
@@ -100,9 +101,11 @@ resumeGame() {
                     winner,
                     playerScore,
                     opponentScore
+                
                 );
             },
             difficulty
+            
         );
 
         this.stateManager.addState(
@@ -119,6 +122,7 @@ resumeGame() {
         const gameOver = new GameOverState(
             this.ctx,
             this.canvas,
+            this.soundManager.gameOver(),
             winner,
             playerScore,
             opponentScore,
