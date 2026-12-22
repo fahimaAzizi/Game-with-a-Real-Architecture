@@ -1,6 +1,7 @@
 
 import { Ball } from "../entities/Ball.js";
 import { Paddle } from "../entities/Paddle.js";
+import { ParticleSystem } from "../entities/ParticleSystem.js";
 import { Collision } from "../utils/Collision.js";
 
 export class PlayingState {
@@ -19,11 +20,11 @@ export class PlayingState {
         this.soundManager = soundManager;
 
         this.winningScore = 5;
-
         this.playerScore = 0;
         this.opponentScore = 0;
 
         this.ball = new Ball(canvas);
+        this.particles = new ParticleSystem();
 
         this.player = new Paddle(
             30, 200, 15, 100, 7, "#a78bfa"
@@ -50,7 +51,8 @@ export class PlayingState {
     }
 
     update() {
-        // Detect wall collisions before the ball moves.
+        this.particles.update();
+
         const hitWall =
             (this.ball.y - this.ball.radius <= 0 &&
                 this.ball.speedY < 0) ||
@@ -61,6 +63,13 @@ export class PlayingState {
 
         if (hitWall) {
             this.soundManager?.wallHit();
+
+            this.particles.createBurst(
+                this.ball.x,
+                this.ball.y,
+                "#38bdf8",
+                12
+            );
         }
 
         this.player.movePlayer(
@@ -85,21 +94,57 @@ export class PlayingState {
             "right"
         );
 
-        if (playerHit || opponentHit) {
+        if (playerHit) {
             this.soundManager?.paddleHit();
+
+            this.particles.createBurst(
+                this.ball.x,
+                this.ball.y,
+                "#a78bfa",
+                20
+            );
+        }
+
+        if (opponentHit) {
+            this.soundManager?.paddleHit();
+
+            this.particles.createBurst(
+                this.ball.x,
+                this.ball.y,
+                "#fb7185",
+                20
+            );
         }
 
         // Player scores.
         if (this.ball.x - this.ball.radius > this.canvas.width) {
             this.playerScore++;
+
             this.soundManager?.playerScored();
+
+            this.particles.createBurst(
+                this.canvas.width / 2,
+                this.canvas.height / 2,
+                "#38bdf8",
+                35
+            );
+
             this.ball.reset(-1);
         }
 
         // Computer scores.
         if (this.ball.x + this.ball.radius < 0) {
             this.opponentScore++;
+
             this.soundManager?.opponentScored();
+
+            this.particles.createBurst(
+                this.canvas.width / 2,
+                this.canvas.height / 2,
+                "#fb7185",
+                35
+            );
+
             this.ball.reset(1);
         }
 
@@ -176,6 +221,9 @@ export class PlayingState {
             80
         );
 
+        // Draw particles behind game objects.
+        this.particles.draw(ctx);
+
         // Draw game objects.
         this.ball.draw(ctx);
         this.player.draw(ctx);
@@ -186,5 +234,6 @@ export class PlayingState {
 
     exit() {
         console.log("Playing State: Exited");
+        this.particles.clear();
     }
 }
