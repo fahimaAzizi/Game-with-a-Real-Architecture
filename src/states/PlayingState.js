@@ -1,4 +1,4 @@
-
+import { BallTrail } from "../entities/BallTrail.js";
 import { Ball } from "../entities/Ball.js";
 import { Paddle } from "../entities/Paddle.js";
 import { ParticleSystem } from "../entities/ParticleSystem.js";
@@ -25,7 +25,7 @@ export class PlayingState {
 
         this.ball = new Ball(canvas);
         this.particles = new ParticleSystem();
-
+        this.ballTrail = new BallTrail(14);
         this.player = new Paddle(
             30, 200, 15, 100, 7, "#a78bfa"
         );
@@ -60,7 +60,7 @@ export class PlayingState {
                 this.ball.speedY > 0);
 
         this.ball.update();
-
+        this.ballTrail.update(this.ball);
         if (hitWall) {
             this.soundManager?.wallHit();
 
@@ -228,12 +228,14 @@ export class PlayingState {
         this.ball.draw(ctx);
         this.player.draw(ctx);
         this.opponent.draw(ctx);
-
+        this.ballTrail.draw(ctx);
+        this.particles.draw(ctx);
         ctx.textAlign = "left";
     }
 
     exit() {
         console.log("Playing State: Exited");
         this.particles.clear();
+        this.ballTrail.clear();
     }
 }
