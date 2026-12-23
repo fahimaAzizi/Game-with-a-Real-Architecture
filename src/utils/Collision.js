@@ -37,7 +37,14 @@ export class Collision {
         const maxAngle = Math.PI / 3;
         const angle = normalizedHit * maxAngle;
 
-        const speed = Math.hypot(ball.speedX, ball.speedY) * 1.05;
+        const currentSpeed = Math.hypot(ball.speedX, ball.speedY);
+
+const MAX_BALL_SPEED = 650;
+
+const speed = Math.min(
+    currentSpeed * 1.05,
+    MAX_BALL_SPEED
+);
 
         const direction = side === "left" ? 1 : -1;
 
