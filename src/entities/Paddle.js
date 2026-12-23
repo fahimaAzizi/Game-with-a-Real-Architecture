@@ -7,32 +7,56 @@ export class Paddle {
         this.height = height;
         this.speed = speed;
         this.color = color;
+
+        this.reactionTimer = 0;
+        this.targetY = y + height / 2;
     }
 
     movePlayer(keys, canvasHeight, deltaTime = 1 / 60) {
-        const step = this.speed * deltaTime;
-
         if (keys.ArrowUp) {
-            this.y -= step;
+            this.y -= this.speed * deltaTime;
         }
 
         if (keys.ArrowDown) {
-            this.y += step;
+            this.y += this.speed * deltaTime;
         }
 
         this.keepInsideCanvas(canvasHeight);
     }
 
     moveAI(ball, canvasHeight, deltaTime = 1 / 60) {
-        const step = this.speed * deltaTime;
-        const paddleCenter = this.y + this.height / 2;
+        this.reactionTimer -= deltaTime;
 
-        if (paddleCenter < ball.y - 10) {
-            this.y += step;
+        // AI periodically updates its target.
+        if (this.reactionTimer <= 0) {
+            this.reactionTimer = 0.18;
+
+            const ballMovingTowardAI = ball.speedX > 0;
+
+            if (ballMovingTowardAI) {
+                const distance = this.x - ball.x;
+                const timeToReach = distance / ball.speedX;
+
+                this.targetY =
+                    ball.y + ball.speedY * timeToReach;
+            } else {
+                // Return toward the center when the ball moves away.
+                this.targetY = canvasHeight / 2;
+            }
+
+            // Add a little prediction error.
+            const difficultyError = this.speed < 200 ? 65 : 30;
+
+            this.targetY +=
+                (Math.random() * 2 - 1) * difficultyError;
         }
 
-        if (paddleCenter > ball.y + 10) {
-            this.y -= step;
+        const paddleCenter = this.y + this.height / 2;
+
+        if (paddleCenter < this.targetY - 10) {
+            this.y += this.speed * deltaTime;
+        } else if (paddleCenter > this.targetY + 10) {
+            this.y -= this.speed * deltaTime;
         }
 
         this.keepInsideCanvas(canvasHeight);
