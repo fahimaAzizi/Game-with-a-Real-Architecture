@@ -1,44 +1,48 @@
 
 export class Collision {
-    static checkPaddle(ball, paddle) {
-        return (
-            ball.x + ball.radius >= paddle.x &&
-            ball.x - ball.radius <= paddle.x + paddle.width &&
-            ball.y + ball.radius >= paddle.y &&
-            ball.y - ball.radius <= paddle.y + paddle.height
-        );
-    }
+    static resolvePaddle(ball, paddle, side) {
+        const overlaps =
+            ball.x + ball.radius > paddle.x &&
+            ball.x - ball.radius < paddle.x + paddle.width &&
+            ball.y + ball.radius > paddle.y &&
+            ball.y - ball.radius < paddle.y + paddle.height;
 
-    static resolvePaddle(ball, paddle, direction) {
-        if (!this.checkPaddle(ball, paddle)) {
-            return false;
-        }
+        if (!overlaps) return false;
 
-        // Prevent repeated collision while moving away.
-        if (direction === "left" && ball.speedX >= 0) {
-            return false;
-        }
-
-        if (direction === "right" && ball.speedX <= 0) {
-            return false;
-        }
-
-        // Move the ball outside the paddle.
-        if (direction === "left") {
-            ball.x = paddle.x + paddle.width + ball.radius;
+        // Prevent the ball from getting stuck inside the paddle.
+        if (side === "left") {
+            if (ball.speedX < 0) {
+                ball.x = paddle.x + paddle.width + ball.radius;
+            } else {
+                return false;
+            }
         } else {
-            ball.x = paddle.x - ball.radius;
+            if (ball.speedX > 0) {
+                ball.x = paddle.x - ball.radius;
+            } else {
+                return false;
+            }
         }
 
-        // Reverse horizontal movement.
-        ball.speedX *= -1;
-
-        // Change vertical movement depending on hit position.
+        // Calculate where the ball hits the paddle.
         const paddleCenter = paddle.y + paddle.height / 2;
-        const hitPosition =
-            (ball.y - paddleCenter) / (paddle.height / 2);
+        const difference = ball.y - paddleCenter;
 
-        ball.speedY = hitPosition * 5;
+        const normalizedHit = Math.max(
+            -1,
+            Math.min(1, difference / (paddle.height / 2))
+        );
+
+        // Convert the hit position into a bounce angle.
+        const maxAngle = Math.PI / 3;
+        const angle = normalizedHit * maxAngle;
+
+        const speed = Math.hypot(ball.speedX, ball.speedY) * 1.05;
+
+        const direction = side === "left" ? 1 : -1;
+
+        ball.speedX = Math.cos(angle) * speed * direction;
+        ball.speedY = Math.sin(angle) * speed;
 
         return true;
     }

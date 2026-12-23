@@ -9,6 +9,8 @@ import { DifficultyState } from "../states/DifficultyState.js";
 import { PlayingState } from "../states/PlayingState.js";
 import { GameOverState } from "../states/GameOverState.js";
 
+const MAX_DELTA_TIME = 0.05;
+
 export class Game {
     constructor(canvas) {
         this.canvas = canvas;
@@ -33,19 +35,17 @@ export class Game {
         window.addEventListener("keydown", this.handleKeyDown);
     }
 
-   
-createMenuState() {
-    const menu = new MenuState(
-        this.ctx,
-        this.canvas,
-        () => this.openDifficultyMenu(),
-        this.highScoreManager
-    );
+    createMenuState() {
+        const menu = new MenuState(
+            this.ctx,
+            this.canvas,
+            () => this.openDifficultyMenu(),
+            this.highScoreManager
+        );
 
-    this.stateManager.addState(GameState.MENU, menu);
-    this.changeState(GameState.MENU);
-}
-
+        this.stateManager.addState(GameState.MENU, menu);
+        this.changeState(GameState.MENU);
+    }
 
     openDifficultyMenu() {
         const difficulty = new DifficultyState(
@@ -59,35 +59,30 @@ createMenuState() {
             }
         );
 
-        this.stateManager.addState(
-            "DIFFICULTY",
-            difficulty
-        );
-
+        this.stateManager.addState("DIFFICULTY", difficulty);
         this.changeState("DIFFICULTY");
     }
 
-pauseGame() {
-    if (this.currentStateName !== GameState.PLAYING) return;
+    pauseGame() {
+        if (this.currentStateName !== GameState.PLAYING) return;
 
-    const paused = new PausedState(
-        this.ctx,
-        this.canvas,
-        () => this.resumeGame(),
-        () => this.changeState(GameState.MENU)
-    );
+        const paused = new PausedState(
+            this.ctx,
+            this.canvas,
+            () => this.resumeGame(),
+            () => this.changeState(GameState.MENU)
+        );
 
-    this.stateManager.addState("PAUSED", paused);
-    this.changeState("PAUSED");
-}
+        this.stateManager.addState(GameState.PAUSED, paused);
+        this.changeState(GameState.PAUSED);
+    }
 
-resumeGame() {
-    if (this.currentStateName !== "PAUSED") return;
+    resumeGame() {
+        if (this.currentStateName !== GameState.PAUSED) return;
 
-    // Return to the same PlayingState object.
-    this.changeState(GameState.PLAYING);
-}
-
+        // Return to the same PlayingState object.
+        this.changeState(GameState.PLAYING);
+    }
 
     startGame(difficulty = this.currentDifficulty) {
         this.currentDifficulty = difficulty;
@@ -97,32 +92,23 @@ resumeGame() {
             this.canvas,
             this.inputManager,
             (winner, playerScore, opponentScore) => {
-                this.finishGame(
-                    winner,
-                    playerScore,
-                    opponentScore
-                
-                );
+                this.finishGame(winner, playerScore, opponentScore);
             },
-            difficulty
-            
+            difficulty,
+            this.soundManager
         );
 
-        this.stateManager.addState(
-            GameState.PLAYING,
-            playing
-        );
-
+        this.stateManager.addState(GameState.PLAYING, playing);
         this.changeState(GameState.PLAYING);
     }
 
     finishGame(winner, playerScore, opponentScore) {
         this.highScoreManager.saveScore(playerScore);
+        this.soundManager.gameOver();
 
         const gameOver = new GameOverState(
             this.ctx,
             this.canvas,
-            this.soundManager.gameOver(),
             winner,
             playerScore,
             opponentScore,
@@ -130,11 +116,7 @@ resumeGame() {
             () => this.changeState(GameState.MENU)
         );
 
-        this.stateManager.addState(
-            GameState.GAME_OVER,
-            gameOver
-        );
-
+        this.stateManager.addState(GameState.GAME_OVER, gameOver);
         this.changeState(GameState.GAME_OVER);
     }
 
@@ -158,54 +140,44 @@ resumeGame() {
             if (event.key === "Enter") {
                 this.openDifficultyMenu();
             }
+            return;
         }
 
-        else if (this.currentStateName === "DIFFICULTY") {
-            const state = this.stateManager.currentState;
-            state.handleKeyDown(event);
+        if (this.currentStateName === "DIFFICULTY") {
+            this.stateManager.currentState.handleKeyDown(event);
+            return;
         }
 
-        else if (this.currentStateName === GameState.GAME_OVER) {
+        if (this.currentStateName === GameState.GAME_OVER) {
             const state = this.stateManager.currentState;
 
             if (event.key === "Enter") {
                 state.onRestart();
-            }
-
-            if (event.key === "Escape") {
+            } else if (event.key === "Escape") {
                 state.onMenu();
             }
+            return;
         }
-        if (
-    this.currentStateName === GameState.PLAYING &&
-    event.key.toLowerCase() === "p"
-) {
-    this.pauseGame();
-    return;
-}
 
-if (
-    this.currentStateName === "PAUSED" &&
-    event.key.toLowerCase() === "p"
-) {
-    this.resumeGame();
-    return;
-}
+        if (event.key.toLowerCase() === "p") {
+            if (this.currentStateName === GameState.PLAYING) {
+                this.pauseGame();
+            } else if (this.currentStateName === GameState.PAUSED) {
+                this.resumeGame();
+            }
+            return;
+        }
 
-if (
-    this.currentStateName === "PAUSED" &&
-    event.key === "Escape"
-) {
-    this.changeState(GameState.MENU);
-    return;
-}
+        if (this.currentStateName === GameState.PAUSED && event.key === "Escape") {
+            this.changeState(GameState.MENU);
+        }
     }
 
     gameLoop(timestamp) {
         if (!this.running) return;
 
         const deltaTime = this.lastTime
-            ? (timestamp - this.lastTime) / 1000
+            ? Math.min((timestamp - this.lastTime) / 1000, MAX_DELTA_TIME)
             : 0;
 
         this.lastTime = timestamp;

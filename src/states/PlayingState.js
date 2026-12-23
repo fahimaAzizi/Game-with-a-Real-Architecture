@@ -1,3 +1,4 @@
+
 import { BallTrail } from "../entities/BallTrail.js";
 import { Ball } from "../entities/Ball.js";
 import { Paddle } from "../entities/Paddle.js";
@@ -26,14 +27,15 @@ export class PlayingState {
         this.ball = new Ball(canvas);
         this.particles = new ParticleSystem();
         this.ballTrail = new BallTrail(14);
+
         this.player = new Paddle(
-            30, 200, 15, 100, 7, "#a78bfa"
+            30, 200, 15, 100, 420, "#a78bfa"
         );
 
         const aiSpeed = {
-            easy: 2.5,
-            normal: 4,
-            hard: 5.5
+            easy: 150,
+            normal: 240,
+            hard: 330
         };
 
         this.opponent = new Paddle(
@@ -41,7 +43,7 @@ export class PlayingState {
             200,
             15,
             100,
-            aiSpeed[difficulty] ?? 4,
+            aiSpeed[difficulty] ?? 240,
             "#fb7185"
         );
     }
@@ -50,7 +52,7 @@ export class PlayingState {
         console.log("Playing State: Entered");
     }
 
-    update() {
+    update(deltaTime = 1 / 60) {
         this.particles.update();
 
         const hitWall =
@@ -59,8 +61,9 @@ export class PlayingState {
             (this.ball.y + this.ball.radius >= this.canvas.height &&
                 this.ball.speedY > 0);
 
-        this.ball.update();
+        this.ball.update(deltaTime);
         this.ballTrail.update(this.ball);
+
         if (hitWall) {
             this.soundManager?.wallHit();
 
@@ -74,12 +77,14 @@ export class PlayingState {
 
         this.player.movePlayer(
             this.inputManager.getKeys(),
-            this.canvas.height
+            this.canvas.height,
+            deltaTime
         );
 
         this.opponent.moveAI(
             this.ball,
-            this.canvas.height
+            this.canvas.height,
+            deltaTime
         );
 
         const playerHit = Collision.resolvePaddle(
@@ -116,10 +121,8 @@ export class PlayingState {
             );
         }
 
-        // Player scores.
         if (this.ball.x - this.ball.radius > this.canvas.width) {
             this.playerScore++;
-
             this.soundManager?.playerScored();
 
             this.particles.createBurst(
@@ -130,12 +133,11 @@ export class PlayingState {
             );
 
             this.ball.reset(-1);
+            this.ballTrail.clear();
         }
 
-        // Computer scores.
         if (this.ball.x + this.ball.radius < 0) {
             this.opponentScore++;
-
             this.soundManager?.opponentScored();
 
             this.particles.createBurst(
@@ -146,9 +148,9 @@ export class PlayingState {
             );
 
             this.ball.reset(1);
+            this.ballTrail.clear();
         }
 
-        // Check winner.
         if (
             this.playerScore >= this.winningScore ||
             this.opponentScore >= this.winningScore
@@ -176,7 +178,6 @@ export class PlayingState {
             this.canvas.height
         );
 
-        // Center line.
         ctx.strokeStyle = "#334155";
         ctx.lineWidth = 2;
         ctx.setLineDash([10, 10]);
@@ -188,7 +189,6 @@ export class PlayingState {
 
         ctx.setLineDash([]);
 
-        // Scoreboard.
         ctx.textAlign = "center";
         ctx.font = "bold 42px Arial";
 
@@ -221,15 +221,15 @@ export class PlayingState {
             80
         );
 
-        // Draw particles behind game objects.
+        // Draw visual effects behind game objects.
         this.particles.draw(ctx);
+        this.ballTrail.draw(ctx);
 
         // Draw game objects.
         this.ball.draw(ctx);
         this.player.draw(ctx);
         this.opponent.draw(ctx);
-        this.ballTrail.draw(ctx);
-        this.particles.draw(ctx);
+
         ctx.textAlign = "left";
     }
 

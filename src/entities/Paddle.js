@@ -9,27 +9,30 @@ export class Paddle {
         this.color = color;
     }
 
-    movePlayer(keys, canvasHeight) {
+    movePlayer(keys, canvasHeight, deltaTime = 1 / 60) {
+        const step = this.speed * deltaTime;
+
         if (keys.ArrowUp) {
-            this.y -= this.speed;
+            this.y -= step;
         }
 
         if (keys.ArrowDown) {
-            this.y += this.speed;
+            this.y += step;
         }
 
         this.keepInsideCanvas(canvasHeight);
     }
 
-    moveAI(ball, canvasHeight) {
+    moveAI(ball, canvasHeight, deltaTime = 1 / 60) {
+        const step = this.speed * deltaTime;
         const paddleCenter = this.y + this.height / 2;
 
         if (paddleCenter < ball.y - 10) {
-            this.y += this.speed;
+            this.y += step;
         }
 
         if (paddleCenter > ball.y + 10) {
-            this.y -= this.speed;
+            this.y -= step;
         }
 
         this.keepInsideCanvas(canvasHeight);
