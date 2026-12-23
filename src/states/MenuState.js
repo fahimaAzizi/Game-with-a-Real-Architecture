@@ -70,11 +70,7 @@ export class MenuState {
         );
 
         ctx.fillStyle = "#cbd5e1";
-        ctx.fillText(
-            "↑ MOVE UP       ↓ MOVE DOWN",
-            centerX,
-            centerY + 165
-        );
+       ctx.fillText("M: TOGGLE SOUND", centerX, centerY + 195);
 
         ctx.textAlign = "left";
     }

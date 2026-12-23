@@ -8,7 +8,7 @@ import { MenuState } from "../states/MenuState.js";
 import { DifficultyState } from "../states/DifficultyState.js";
 import { PlayingState } from "../states/PlayingState.js";
 import { GameOverState } from "../states/GameOverState.js";
-
+import { SoundManager } from "./SoundManager.js";
 const MAX_DELTA_TIME = 0.05;
 
 export class Game {
@@ -125,53 +125,15 @@ export class Game {
         this.stateManager.changeState(name);
     }
 
-    handleKeyDown(event) {
-        if (event.repeat) return;
+ if (event.key.toLowerCase() === "m") {
+    const enabled = this.soundManager.toggle();
 
-        if (
-            this.currentStateName !== GameState.PLAYING &&
-            (event.key === "Enter" || event.key === "Escape" ||
-             event.key === "ArrowUp" || event.key === "ArrowDown")
-        ) {
-            event.preventDefault();
-        }
+    console.log(
+        enabled ? "Sound ON" : "Sound OFF"
+    );
 
-        if (this.currentStateName === GameState.MENU) {
-            if (event.key === "Enter") {
-                this.openDifficultyMenu();
-            }
-            return;
-        }
-
-        if (this.currentStateName === "DIFFICULTY") {
-            this.stateManager.currentState.handleKeyDown(event);
-            return;
-        }
-
-        if (this.currentStateName === GameState.GAME_OVER) {
-            const state = this.stateManager.currentState;
-
-            if (event.key === "Enter") {
-                state.onRestart();
-            } else if (event.key === "Escape") {
-                state.onMenu();
-            }
-            return;
-        }
-
-        if (event.key.toLowerCase() === "p") {
-            if (this.currentStateName === GameState.PLAYING) {
-                this.pauseGame();
-            } else if (this.currentStateName === GameState.PAUSED) {
-                this.resumeGame();
-            }
-            return;
-        }
-
-        if (this.currentStateName === GameState.PAUSED && event.key === "Escape") {
-            this.changeState(GameState.MENU);
-        }
-    }
+    return;
+}
 
     gameLoop(timestamp) {
         if (!this.running) return;
