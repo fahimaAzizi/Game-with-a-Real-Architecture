@@ -1,22 +1,24 @@
+
 import { SoundManager } from "./SoundManager.js";
 import { GameState } from "./GameState.js";
 import { StateManager } from "./StateManager.js";
 import { InputManager } from "./InputManager.js";
 import { HighScoreManager } from "./HighScoreManager.js";
+
 import { PausedState } from "../states/PausedState.js";
 import { MenuState } from "../states/MenuState.js";
 import { DifficultyState } from "../states/DifficultyState.js";
 import { PlayingState } from "../states/PlayingState.js";
 import { GameOverState } from "../states/GameOverState.js";
-import { SoundManager } from "./SoundManager.js";
+
 const MAX_DELTA_TIME = 0.05;
 
 export class Game {
     constructor(canvas) {
         this.canvas = canvas;
         this.ctx = canvas.getContext("2d");
-        this.soundManager = new SoundManager();
 
+        this.soundManager = new SoundManager();
         this.stateManager = new StateManager();
         this.inputManager = new InputManager();
         this.highScoreManager = new HighScoreManager();
@@ -73,14 +75,13 @@ export class Game {
             () => this.changeState(GameState.MENU)
         );
 
-        this.stateManager.addState(GameState.PAUSED, paused);
-        this.changeState(GameState.PAUSED);
+        this.stateManager.addState("PAUSED", paused);
+        this.changeState("PAUSED");
     }
 
     resumeGame() {
-        if (this.currentStateName !== GameState.PAUSED) return;
+        if (this.currentStateName !== "PAUSED") return;
 
-        // Return to the same PlayingState object.
         this.changeState(GameState.PLAYING);
     }
 
@@ -125,15 +126,64 @@ export class Game {
         this.stateManager.changeState(name);
     }
 
- if (event.key.toLowerCase() === "m") {
-    const enabled = this.soundManager.toggle();
+    handleKeyDown(event) {
+        if (event.repeat) return;
 
-    console.log(
-        enabled ? "Sound ON" : "Sound OFF"
-    );
+        // Sound toggle: M
+        if (event.key.toLowerCase() === "m") {
+            const enabled = this.soundManager.toggle();
 
-    return;
-}
+            console.log(enabled ? "Sound ON" : "Sound OFF");
+            return;
+        }
+
+        // Pause: P
+        if (
+            this.currentStateName === GameState.PLAYING &&
+            event.key.toLowerCase() === "p"
+        ) {
+            this.pauseGame();
+            return;
+        }
+
+        // Resume: P
+        if (
+            this.currentStateName === "PAUSED" &&
+            event.key.toLowerCase() === "p"
+        ) {
+            this.resumeGame();
+            return;
+        }
+
+        // Return to menu: Escape
+        if (
+            this.currentStateName === "PAUSED" &&
+            event.key === "Escape"
+        ) {
+            this.changeState(GameState.MENU);
+            return;
+        }
+
+        if (
+            this.currentStateName !== GameState.PLAYING &&
+            ["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key)
+        ) {
+            event.preventDefault();
+        }
+
+        if (this.currentStateName === GameState.MENU) {
+            if (event.key === "Enter") {
+                this.openDifficultyMenu();
+            }
+        } else if (this.currentStateName === "DIFFICULTY") {
+            this.stateManager.currentState.handleKeyDown(event);
+        } else if (this.currentStateName === GameState.GAME_OVER) {
+            const state = this.stateManager.currentState;
+
+            if (event.key === "Enter") state.onRestart();
+            if (event.key === "Escape") state.onMenu();
+        }
+    }
 
     gameLoop(timestamp) {
         if (!this.running) return;
@@ -161,6 +211,7 @@ export class Game {
 
     stop() {
         this.running = false;
+
         window.removeEventListener("keydown", this.handleKeyDown);
         this.inputManager.destroy();
     }

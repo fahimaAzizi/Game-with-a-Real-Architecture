@@ -24,6 +24,13 @@ export class PlayingState {
         this.playerScore = 0;
         this.opponentScore = 0;
 
+        // Match statistics
+        this.stats = {
+            playerHits: 0,
+            computerHits: 0,
+            totalRallies: 0
+        };
+
         this.ball = new Ball(canvas);
         this.particles = new ParticleSystem();
         this.ballTrail = new BallTrail(14);
@@ -100,6 +107,9 @@ export class PlayingState {
         );
 
         if (playerHit) {
+            this.stats.playerHits++;
+            this.stats.totalRallies++;
+
             this.soundManager?.paddleHit();
 
             this.particles.createBurst(
@@ -111,6 +121,9 @@ export class PlayingState {
         }
 
         if (opponentHit) {
+            this.stats.computerHits++;
+            this.stats.totalRallies++;
+
             this.soundManager?.paddleHit();
 
             this.particles.createBurst(
@@ -168,6 +181,16 @@ export class PlayingState {
         }
     }
 
+    getStatistics() {
+        return {
+            playerHits: this.stats.playerHits,
+            computerHits: this.stats.computerHits,
+            totalRallies: this.stats.totalRallies,
+            playerScore: this.playerScore,
+            opponentScore: this.opponentScore
+        };
+    }
+
     draw() {
         const ctx = this.ctx;
 
@@ -221,11 +244,9 @@ export class PlayingState {
             80
         );
 
-        // Draw visual effects behind game objects.
         this.particles.draw(ctx);
         this.ballTrail.draw(ctx);
 
-        // Draw game objects.
         this.ball.draw(ctx);
         this.player.draw(ctx);
         this.opponent.draw(ctx);
