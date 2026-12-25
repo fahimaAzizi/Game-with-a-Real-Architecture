@@ -4,12 +4,14 @@ import { GameState } from "./GameState.js";
 import { StateManager } from "./StateManager.js";
 import { InputManager } from "./InputManager.js";
 import { HighScoreManager } from "./HighScoreManager.js";
+import { MatchHistoryManager } from "./MatchHistoryManager.js";
 
 import { PausedState } from "../states/PausedState.js";
 import { MenuState } from "../states/MenuState.js";
 import { DifficultyState } from "../states/DifficultyState.js";
 import { PlayingState } from "../states/PlayingState.js";
 import { GameOverState } from "../states/GameOverState.js";
+import { HistoryState } from "../states/HistoryState.js";
 
 const MAX_DELTA_TIME = 0.05;
 
@@ -22,6 +24,7 @@ export class Game {
         this.stateManager = new StateManager();
         this.inputManager = new InputManager();
         this.highScoreManager = new HighScoreManager();
+        this.matchHistoryManager = new MatchHistoryManager();
 
         this.currentStateName = null;
         this.currentDifficulty = "normal";
@@ -65,6 +68,18 @@ export class Game {
         this.changeState("DIFFICULTY");
     }
 
+    openHistory() {
+        const history = new HistoryState(
+            this.ctx,
+            this.canvas,
+            this.matchHistoryManager,
+            () => this.changeState(GameState.MENU)
+        );
+
+        this.stateManager.addState("HISTORY", history);
+        this.changeState("HISTORY");
+    }
+
     pauseGame() {
         if (this.currentStateName !== GameState.PLAYING) return;
 
@@ -92,8 +107,13 @@ export class Game {
             this.ctx,
             this.canvas,
             this.inputManager,
-            (winner, playerScore, opponentScore) => {
-                this.finishGame(winner, playerScore, opponentScore);
+            (winner, playerScore, opponentScore, statistics) => {
+                this.finishGame(
+                    winner,
+                    playerScore,
+                    opponentScore,
+                    statistics
+                );
             },
             difficulty,
             this.soundManager
@@ -103,9 +123,24 @@ export class Game {
         this.changeState(GameState.PLAYING);
     }
 
-    finishGame(winner, playerScore, opponentScore) {
+    finishGame(
+        winner,
+        playerScore,
+        opponentScore,
+        statistics = {}
+    ) {
         this.highScoreManager.saveScore(playerScore);
         this.soundManager.gameOver();
+
+        this.matchHistoryManager.saveMatch({
+            winner,
+            playerScore,
+            opponentScore,
+            playerHits: statistics.playerHits ?? 0,
+            computerHits: statistics.computerHits ?? 0,
+            totalRallies: statistics.totalRallies ?? 0,
+            difficulty: this.currentDifficulty
+        });
 
         const gameOver = new GameOverState(
             this.ctx,
@@ -114,7 +149,8 @@ export class Game {
             playerScore,
             opponentScore,
             () => this.startGame(this.currentDifficulty),
-            () => this.changeState(GameState.MENU)
+            () => this.changeState(GameState.MENU),
+            statistics
         );
 
         this.stateManager.addState(GameState.GAME_OVER, gameOver);
@@ -129,10 +165,11 @@ export class Game {
     handleKeyDown(event) {
         if (event.repeat) return;
 
-        // Sound toggle: M
-        if (event.key.toLowerCase() === "m") {
-            const enabled = this.soundManager.toggle();
+        const key = event.key.toLowerCase();
 
+        // Sound toggle: M
+        if (key === "m") {
+            const enabled = this.soundManager.toggle();
             console.log(enabled ? "Sound ON" : "Sound OFF");
             return;
         }
@@ -140,7 +177,7 @@ export class Game {
         // Pause: P
         if (
             this.currentStateName === GameState.PLAYING &&
-            event.key.toLowerCase() === "p"
+            key === "p"
         ) {
             this.pauseGame();
             return;
@@ -149,13 +186,13 @@ export class Game {
         // Resume: P
         if (
             this.currentStateName === "PAUSED" &&
-            event.key.toLowerCase() === "p"
+            key === "p"
         ) {
             this.resumeGame();
             return;
         }
 
-        // Return to menu: Escape
+        // Return to menu from pause
         if (
             this.currentStateName === "PAUSED" &&
             event.key === "Escape"
@@ -164,6 +201,7 @@ export class Game {
             return;
         }
 
+        // Prevent unwanted browser scrolling
         if (
             this.currentStateName !== GameState.PLAYING &&
             ["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key)
@@ -171,17 +209,34 @@ export class Game {
             event.preventDefault();
         }
 
+        // Main menu
         if (this.currentStateName === GameState.MENU) {
             if (event.key === "Enter") {
                 this.openDifficultyMenu();
+            } else if (key === "h") {
+                this.openHistory();
             }
-        } else if (this.currentStateName === "DIFFICULTY") {
+        }
+
+        // Match history
+        else if (this.currentStateName === "HISTORY") {
             this.stateManager.currentState.handleKeyDown(event);
-        } else if (this.currentStateName === GameState.GAME_OVER) {
+        }
+
+        // Difficulty selection
+        else if (this.currentStateName === "DIFFICULTY") {
+            this.stateManager.currentState.handleKeyDown(event);
+        }
+
+        // Game over
+        else if (this.currentStateName === GameState.GAME_OVER) {
             const state = this.stateManager.currentState;
 
-            if (event.key === "Enter") state.onRestart();
-            if (event.key === "Escape") state.onMenu();
+            if (event.key === "Enter") {
+                state.onRestart();
+            } else if (event.key === "Escape") {
+                state.onMenu();
+            }
         }
     }
 
@@ -189,7 +244,10 @@ export class Game {
         if (!this.running) return;
 
         const deltaTime = this.lastTime
-            ? Math.min((timestamp - this.lastTime) / 1000, MAX_DELTA_TIME)
+            ? Math.min(
+                (timestamp - this.lastTime) / 1000,
+                MAX_DELTA_TIME
+            )
             : 0;
 
         this.lastTime = timestamp;
