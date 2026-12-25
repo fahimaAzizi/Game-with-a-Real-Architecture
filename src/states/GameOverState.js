@@ -5,7 +5,7 @@ import { StateManager } from "./StateManager.js";
 import { InputManager } from "./InputManager.js";
 import { HighScoreManager } from "./HighScoreManager.js";
 import { MatchHistoryManager } from "./MatchHistoryManager.js";
-
+import { HistoryState } from "../states/HistoryState.js";
 import { PausedState } from "../states/PausedState.js";
 import { MenuState } from "../states/MenuState.js";
 import { DifficultyState } from "../states/DifficultyState.js";
@@ -50,6 +50,17 @@ export class Game {
         this.stateManager.addState(GameState.MENU, menu);
         this.changeState(GameState.MENU);
     }
+    openHistory() {
+    const history = new HistoryState(
+        this.ctx,
+        this.canvas,
+        this.matchHistoryManager,
+        () => this.changeState(GameState.MENU)
+    );
+
+    this.stateManager.addState("HISTORY", history);
+    this.changeState("HISTORY");
+}
 
     openDifficultyMenu() {
         const difficulty = new DifficultyState(
@@ -145,7 +156,7 @@ export class Game {
 
     handleKeyDown(event) {
         if (event.repeat) return;
-
+            
         if (event.key.toLowerCase() === "m") {
             const enabled = this.soundManager.toggle();
             console.log(enabled ? "Sound ON" : "Sound OFF");
@@ -168,13 +179,19 @@ export class Game {
             return;
         }
 
-        if (
-            this.currentStateName === "PAUSED" &&
-            event.key === "Escape"
-        ) {
-            this.changeState(GameState.MENU);
-            return;
-        }
+        if (this.currentStateName === GameState.MENU) {
+    if (event.key === "Enter") {
+        this.openDifficultyMenu();
+    }
+
+    if (event.key.toLowerCase() === "h") {
+        this.openHistory();
+    }
+} else if (this.currentStateName === "HISTORY") {
+    if (event.key === "Escape") {
+        this.changeState(GameState.MENU);
+    }
+}
 
         if (
             this.currentStateName !== GameState.PLAYING &&
