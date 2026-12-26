@@ -1,140 +1,230 @@
 
-export class GameOverState {
-    constructor(
-        ctx,
-        canvas,
-        winner,
-        playerScore,
-        opponentScore,
-        onRestart,
-        onMenu,
-        statistics = {}
-    ) {
-        this.ctx = ctx;
+import { SoundManager } from "./SoundManager.js";
+import { GameState } from "./GameState.js";
+import { StateManager } from "./StateManager.js";
+import { InputManager } from "./InputManager.js";
+import { HighScoreManager } from "./HighScoreManager.js";
+import { MatchHistoryManager } from "./MatchHistoryManager.js";
+
+import { PausedState } from "../states/PausedState.js";
+import { MenuState } from "../states/MenuState.js";
+import { DifficultyState } from "../states/DifficultyState.js";
+import { PlayingState } from "../states/PlayingState.js";
+import { GameOverState } from "../states/GameOverState.js";
+
+const MAX_DELTA_TIME = 0.05;
+
+export class Game {
+    constructor(canvas) {
         this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
 
-        this.winner = winner;
-        this.playerScore = playerScore;
-        this.opponentScore = opponentScore;
+        this.soundManager = new SoundManager();
+        this.stateManager = new StateManager();
+        this.inputManager = new InputManager();
+        this.highScoreManager = new HighScoreManager();
+        this.matchHistoryManager = new MatchHistoryManager();
 
-        this.onRestart = onRestart;
-        this.onMenu = onMenu;
+        this.currentStateName = null;
+        this.currentDifficulty = "normal";
 
-        this.statistics = {
+        this.lastTime = 0;
+        this.running = false;
+
+        this.handleKeyDown = this.handleKeyDown.bind(this);
+        this.gameLoop = this.gameLoop.bind(this);
+
+        this.createMenuState();
+
+        window.addEventListener("keydown", this.handleKeyDown);
+    }
+
+    createMenuState() {
+        const menu = new MenuState(
+            this.ctx,
+            this.canvas,
+            () => this.openDifficultyMenu(),
+            this.highScoreManager
+        );
+
+        this.stateManager.addState(GameState.MENU, menu);
+        this.changeState(GameState.MENU);
+    }
+
+    openDifficultyMenu() {
+        const difficulty = new DifficultyState(
+            this.ctx,
+            this.canvas,
+            (selectedDifficulty) => {
+                this.startGame(selectedDifficulty);
+            },
+            () => {
+                this.changeState(GameState.MENU);
+            }
+        );
+
+        this.stateManager.addState("DIFFICULTY", difficulty);
+        this.changeState("DIFFICULTY");
+    }
+
+    pauseGame() {
+        if (this.currentStateName !== GameState.PLAYING) return;
+
+        const paused = new PausedState(
+            this.ctx,
+            this.canvas,
+            () => this.resumeGame(),
+            () => this.changeState(GameState.MENU)
+        );
+
+        this.stateManager.addState("PAUSED", paused);
+        this.changeState("PAUSED");
+    }
+
+    resumeGame() {
+        if (this.currentStateName !== "PAUSED") return;
+
+        this.changeState(GameState.PLAYING);
+    }
+
+    startGame(difficulty = this.currentDifficulty) {
+        this.currentDifficulty = difficulty;
+
+        const playing = new PlayingState(
+            this.ctx,
+            this.canvas,
+            this.inputManager,
+            (winner, playerScore, opponentScore, statistics) => {
+                this.finishGame(
+                    winner,
+                    playerScore,
+                    opponentScore,
+                    statistics
+                );
+            },
+            difficulty,
+            this.soundManager
+        );
+
+        this.stateManager.addState(GameState.PLAYING, playing);
+        this.changeState(GameState.PLAYING);
+    }
+
+    finishGame(winner, playerScore, opponentScore, statistics = {}) {
+        this.highScoreManager.saveScore(playerScore);
+        this.soundManager.gameOver();
+
+        this.matchHistoryManager.saveMatch({
+            winner,
+            playerScore,
+            opponentScore,
             playerHits: statistics.playerHits ?? 0,
             computerHits: statistics.computerHits ?? 0,
             totalRallies: statistics.totalRallies ?? 0
-        };
+        });
+
+        const gameOver = new GameOverState(
+            this.ctx,
+            this.canvas,
+            winner,
+            playerScore,
+            opponentScore,
+            () => this.startGame(this.currentDifficulty),
+            () => this.changeState(GameState.MENU),
+            statistics
+        );
+
+        this.stateManager.addState(GameState.GAME_OVER, gameOver);
+        this.changeState(GameState.GAME_OVER);
     }
 
-    enter() {
-        console.log("Game Over State: Entered");
+    changeState(name) {
+        this.currentStateName = name;
+        this.stateManager.changeState(name);
     }
 
-    update() {}
+    handleKeyDown(event) {
+        if (event.repeat) return;
 
-    draw() {
-        const ctx = this.ctx;
-        const centerX = this.canvas.width / 2;
-        const centerY = this.canvas.height / 2;
+        if (event.key.toLowerCase() === "m") {
+            const enabled = this.soundManager.toggle();
+            console.log(enabled ? "Sound ON" : "Sound OFF");
+            return;
+        }
 
-        ctx.clearRect(
-            0,
-            0,
-            this.canvas.width,
-            this.canvas.height
-        );
+        if (
+            this.currentStateName === GameState.PLAYING &&
+            event.key.toLowerCase() === "p"
+        ) {
+            this.pauseGame();
+            return;
+        }
 
-        ctx.textAlign = "center";
+        if (
+            this.currentStateName === "PAUSED" &&
+            event.key.toLowerCase() === "p"
+        ) {
+            this.resumeGame();
+            return;
+        }
 
-        // Game over title
-        ctx.font = "bold 48px Arial";
-        ctx.fillStyle = "#fb7185";
-        ctx.shadowColor = "#fb7185";
-        ctx.shadowBlur = 20;
+        if (
+            this.currentStateName === "PAUSED" &&
+            event.key === "Escape"
+        ) {
+            this.changeState(GameState.MENU);
+            return;
+        }
 
-        ctx.fillText(
-            "GAME OVER",
-            centerX,
-            centerY - 150
-        );
+        if (
+            this.currentStateName !== GameState.PLAYING &&
+            ["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key)
+        ) {
+            event.preventDefault();
+        }
 
-        ctx.shadowBlur = 0;
+        if (this.currentStateName === GameState.MENU) {
+            if (event.key === "Enter") {
+                this.openDifficultyMenu();
+            }
+        } else if (this.currentStateName === "DIFFICULTY") {
+            this.stateManager.currentState.handleKeyDown(event);
+        } else if (this.currentStateName === GameState.GAME_OVER) {
+            const state = this.stateManager.currentState;
 
-        // Winner
-        ctx.font = "bold 30px Arial";
-        ctx.fillStyle = "#38bdf8";
-
-        ctx.fillText(
-            `${this.winner} WINS!`,
-            centerX,
-            centerY - 100
-        );
-
-        // Final score
-        ctx.font = "bold 32px Arial";
-        ctx.fillStyle = "#ffffff";
-
-        ctx.fillText(
-            `${this.playerScore}  -  ${this.opponentScore}`,
-            centerX,
-            centerY - 55
-        );
-
-        // Statistics heading
-        ctx.font = "bold 21px Arial";
-        ctx.fillStyle = "#facc15";
-
-        ctx.fillText(
-            "MATCH STATISTICS",
-            centerX,
-            centerY - 5
-        );
-
-        // Statistics
-        ctx.font = "18px Arial";
-        ctx.fillStyle = "#cbd5e1";
-
-        ctx.fillText(
-            `PLAYER HITS: ${this.statistics.playerHits}`,
-            centerX,
-            centerY + 35
-        );
-
-        ctx.fillText(
-            `COMPUTER HITS: ${this.statistics.computerHits}`,
-            centerX,
-            centerY + 70
-        );
-
-        ctx.fillText(
-            `TOTAL RALLIES: ${this.statistics.totalRallies}`,
-            centerX,
-            centerY + 105
-        );
-
-        // Instructions
-        ctx.font = "bold 17px Arial";
-        ctx.fillStyle = "#38bdf8";
-
-        ctx.fillText(
-            "PRESS ENTER TO PLAY AGAIN",
-            centerX,
-            centerY + 160
-        );
-
-        ctx.fillStyle = "#94a3b8";
-
-        ctx.fillText(
-            "PRESS ESC TO RETURN TO MENU",
-            centerX,
-            centerY + 195
-        );
-
-        ctx.textAlign = "left";
+            if (event.key === "Enter") state.onRestart();
+            if (event.key === "Escape") state.onMenu();
+        }
     }
 
-    exit() {
-        console.log("Game Over State: Exited");
+    gameLoop(timestamp) {
+        if (!this.running) return;
+
+        const deltaTime = this.lastTime
+            ? Math.min((timestamp - this.lastTime) / 1000, MAX_DELTA_TIME)
+            : 0;
+
+        this.lastTime = timestamp;
+
+        this.stateManager.update(deltaTime);
+        this.stateManager.draw(this.ctx);
+
+        requestAnimationFrame(this.gameLoop);
+    }
+
+    start() {
+        if (this.running) return;
+
+        this.running = true;
+        this.lastTime = 0;
+
+        requestAnimationFrame(this.gameLoop);
+    }
+
+    stop() {
+        this.running = false;
+
+        window.removeEventListener("keydown", this.handleKeyDown);
+        this.inputManager.destroy();
     }
 }
