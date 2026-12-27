@@ -8,10 +8,299 @@ export class HistoryState {
         this.confirmClear = false;
     }
 
-    enter() {
-        console.log("Match History: Entered");
+    // Draw reusable dashboard panels
+    drawPanel(ctx, x, y, width, height) {
+        ctx.save();
+
+        ctx.fillStyle = "#111d35";
+        ctx.strokeStyle = "#263b5e";
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
     }
 
+    // Draw difficulty win-rate chart
+    drawDifficultyChart(ctx, stats) {
+        const chartX = 405;
+        const chartY = 185;
+        const chartWidth = 350;
+        const barHeight = 22;
+        const gap = 38;
+
+        stats.forEach((item, index) => {
+            const y = chartY + index * gap;
+
+            const percentage = Math.max(
+                0,
+                Math.min(100, item.winRate)
+            );
+
+            ctx.textAlign = "right";
+            ctx.font = "bold 13px Arial";
+            ctx.fillStyle = "#cbd5e1";
+
+            ctx.fillText(
+                item.difficulty.toUpperCase(),
+                chartX - 15,
+                y + 16
+            );
+
+            ctx.fillStyle = "#25334d";
+            ctx.fillRect(
+                chartX,
+                y,
+                chartWidth,
+                barHeight
+            );
+
+            ctx.fillStyle = "#38bdf8";
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 8;
+
+            ctx.fillRect(
+                chartX,
+                y,
+                chartWidth * percentage / 100,
+                barHeight
+            );
+
+            ctx.shadowBlur = 0;
+
+            ctx.textAlign = "left";
+            ctx.fillStyle = "#ffffff";
+
+            ctx.fillText(
+                `${item.winRate}%`,
+                chartX + chartWidth + 10,
+                y + 16
+            );
+        });
+    }
+
+    // Draw career summary
+    drawSummary(ctx, totalMatches, wins, losses, winRate) {
+        this.drawPanel(ctx, 55, 55, 790, 65);
+
+        const summary = [
+            ["MATCHES", totalMatches],
+            ["WINS", wins],
+            ["LOSSES", losses],
+            ["WIN RATE", `${winRate}%`]
+        ];
+
+        summary.forEach((item, index) => {
+            const x = 150 + index * 200;
+
+            ctx.textAlign = "center";
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "bold 12px Arial";
+            ctx.fillText(item[0], x, 80);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 21px Arial";
+            ctx.fillText(String(item[1]), x, 106);
+        });
+    }
+
+    // Draw player profile
+    drawProfile(ctx, totalMatches, wins, losses, winRate, bestDifficulty) {
+        this.drawPanel(ctx, 55, 135, 300, 175);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 18px Arial";
+        ctx.fillText("PLAYER PROFILE", 205, 165);
+
+        const rows = [
+            ["Total matches", totalMatches],
+            ["Career wins", wins],
+            ["Career losses", losses],
+            ["Overall win rate", `${winRate}%`],
+            [
+                "Best difficulty",
+                bestDifficulty
+                    ? bestDifficulty.difficulty.toUpperCase()
+                    : "N/A"
+            ]
+        ];
+
+        rows.forEach((item, index) => {
+            const y = 195 + index * 22;
+
+            ctx.textAlign = "left";
+            ctx.font = "13px Arial";
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillText(item[0], 80, y);
+
+            ctx.textAlign = "right";
+            ctx.font = "bold 13px Arial";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(String(item[1]), 330, y);
+        });
+    }
+
+    // Draw difficulty statistics
+    drawDifficultySection(ctx, difficultyStats) {
+        this.drawPanel(ctx, 375, 135, 470, 175);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 18px Arial";
+        ctx.fillText("DIFFICULTY WIN RATE", 610, 165);
+
+        this.drawDifficultyChart(ctx, difficultyStats);
+    }
+
+    // Draw recent match history
+    drawRecentMatches(ctx, history) {
+        this.drawPanel(ctx, 55, 325, 790, 115);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 17px Arial";
+        ctx.fillText("RECENT MATCHES", 450, 351);
+
+        ctx.textAlign = "left";
+        ctx.font = "bold 12px Arial";
+        ctx.fillStyle = "#94a3b8";
+
+        ctx.fillText("DATE", 80, 375);
+        ctx.fillText("RESULT", 300, 375);
+        ctx.fillText("DIFFICULTY", 490, 375);
+        ctx.fillText("SCORE", 730, 375);
+
+        if (history.length === 0) {
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "14px Arial";
+            ctx.fillText("No matches played yet.", 450, 410);
+            return;
+        }
+
+        history.slice(0, 2).forEach((match, index) => {
+            const y = 400 + index * 22;
+
+            const date = new Date(match.date).toLocaleDateString();
+
+            ctx.textAlign = "left";
+            ctx.font = "12px Arial";
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(date, 80, y);
+
+            ctx.fillStyle = match.winner === "PLAYER"
+                ? "#22c55e"
+                : "#f87171";
+
+            ctx.fillText(match.winner, 300, y);
+
+            ctx.fillStyle = "#cbd5e1";
+
+            ctx.fillText(
+                (match.difficulty || "normal").toUpperCase(),
+                490,
+                y
+            );
+
+            ctx.fillText(
+                `${match.playerScore} - ${match.opponentScore}`,
+                730,
+                y
+            );
+        });
+    }
+
+    // Main dashboard drawing
+    draw(ctx) {
+        const history = this.historyManager.getHistory();
+
+        const totalMatches = history.length;
+        const wins = this.historyManager.getPlayerWins();
+        const losses = this.historyManager.getComputerWins();
+
+        const winRate = totalMatches > 0
+            ? ((wins / totalMatches) * 100).toFixed(1)
+            : "0.0";
+
+        const difficultyStats =
+            this.historyManager.getAllDifficultyStats();
+
+        const playedDifficulties =
+            difficultyStats.filter(
+                item => item.totalMatches > 0
+            );
+
+        const bestDifficulty = playedDifficulties.length > 0
+            ? [...playedDifficulties].sort(
+                (a, b) => b.winRate - a.winRate
+            )[0]
+            : null;
+
+        ctx.fillStyle = "#0b1224";
+        ctx.fillRect(
+            0,
+            0,
+            this.canvas.width,
+            this.canvas.height
+        );
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 30px Arial";
+        ctx.fillText("PLAYER DASHBOARD", 450, 40);
+
+        this.drawSummary(
+            ctx,
+            totalMatches,
+            wins,
+            losses,
+            winRate
+        );
+
+        this.drawProfile(
+            ctx,
+            totalMatches,
+            wins,
+            losses,
+            winRate,
+            bestDifficulty
+        );
+
+        this.drawDifficultySection(
+            ctx,
+            difficultyStats
+        );
+
+        this.drawRecentMatches(ctx, history);
+
+        ctx.textAlign = "center";
+        ctx.font = "13px Arial";
+        ctx.fillStyle = "#94a3b8";
+
+        if (this.confirmClear) {
+            ctx.fillStyle = "#fbbf24";
+
+            ctx.fillText(
+                "Clear all history? Press Y to confirm or N to cancel.",
+                450,
+                470
+            );
+        } else {
+            ctx.fillText(
+                "C: Clear History     ESC: Return to Menu",
+                450,
+                470
+            );
+        }
+    }
+
+    // Keyboard controls
     handleKeyDown(event) {
         const key = event.key.toLowerCase();
 
@@ -19,9 +308,10 @@ export class HistoryState {
             if (key === "y") {
                 this.historyManager.clearHistory();
                 this.confirmClear = false;
-            } else if (key === "n") {
+            } else if (key === "n" || event.key === "Escape") {
                 this.confirmClear = false;
             }
+
             return;
         }
 
@@ -32,230 +322,15 @@ export class HistoryState {
         }
     }
 
-    drawPanel(ctx, x, y, width, height, color = "#38bdf8") {
-        ctx.save();
-
-        ctx.fillStyle = "#111d35";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.5;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 10;
-
-        ctx.beginPath();
-        ctx.roundRect(x, y, width, height, 10);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.restore();
+    update() {
+        // Dashboard does not need continuous updates.
     }
 
-    update() {}
-
-    draw() {
-        const ctx = this.ctx;
-        const centerX = this.canvas.width / 2;
-
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        const history = this.historyManager.getHistory();
-
-        const total = history.length;
-        const wins = this.historyManager.getPlayerWins();
-        const losses = this.historyManager.getComputerWins();
-
-        const winRate = total > 0
-            ? ((wins / total) * 100).toFixed(1)
-            : "0.0";
-
-        // Background
-        ctx.fillStyle = "#0b1224";
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-
-        // Title
-        ctx.textAlign = "center";
-        ctx.font = "bold 34px Arial";
-        ctx.fillStyle = "#38bdf8";
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 18;
-        ctx.fillText("MATCH HISTORY", centerX, 42);
-        ctx.shadowBlur = 0;
-
-        // Overall summary panel
-        this.drawPanel(ctx, 55, 65, 790, 65);
-
-        const summary = [
-            { label: "MATCHES", value: total, color: "#38bdf8" },
-            { label: "WINS", value: wins, color: "#4ade80" },
-            { label: "LOSSES", value: losses, color: "#fb7185" },
-            { label: "WIN RATE", value: `${winRate}%`, color: "#facc15" }
-        ];
-
-        summary.forEach((item, index) => {
-            const x = 150 + index * 200;
-
-            ctx.font = "12px Arial";
-            ctx.fillStyle = "#94a3b8";
-            ctx.textAlign = "center";
-            ctx.fillText(item.label, x, 91);
-
-            ctx.font = "bold 23px Arial";
-            ctx.fillStyle = item.color;
-            ctx.fillText(String(item.value), x, 116);
-        });
-
-        // Difficulty panels
-        const difficultyStats =
-            this.historyManager.getAllDifficultyStats();
-
-        const panelPositions = [55, 335, 615];
-
-        difficultyStats.forEach((stats, index) => {
-            const x = panelPositions[index];
-
-            this.drawPanel(ctx, x, 145, 230, 115);
-
-            ctx.textAlign = "center";
-            ctx.font = "bold 18px Arial";
-            ctx.fillStyle = "#38bdf8";
-
-            ctx.fillText(
-                stats.difficulty.toUpperCase(),
-                x + 115,
-                174
-            );
-
-            ctx.font = "14px Arial";
-            ctx.fillStyle = "#cbd5e1";
-
-            ctx.fillText(
-                `Matches: ${stats.totalMatches}`,
-                x + 115,
-                203
-            );
-
-            ctx.fillText(
-                `Wins: ${stats.wins}  Losses: ${stats.losses}`,
-                x + 115,
-                225
-            );
-
-            ctx.fillStyle = "#4ade80";
-
-            ctx.fillText(
-                `Win Rate: ${stats.winRate}%`,
-                x + 115,
-                246
-            );
-        });
-
-        // Recent match panel
-        this.drawPanel(ctx, 55, 275, 790, 160);
-
-        ctx.textAlign = "center";
-        ctx.font = "bold 17px Arial";
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillText("RECENT MATCHES", centerX, 301);
-
-        ctx.font = "bold 13px Arial";
-        ctx.fillStyle = "#94a3b8";
-
-        ctx.textAlign = "left";
-        ctx.fillText("DATE", 85, 327);
-
-        ctx.textAlign = "center";
-        ctx.fillText("RESULT", 365, 327);
-        ctx.fillText("DIFFICULTY", 555, 327);
-
-        ctx.textAlign = "right";
-        ctx.fillText("SCORE", 815, 327);
-
-        if (total === 0) {
-            ctx.textAlign = "center";
-            ctx.font = "17px Arial";
-            ctx.fillStyle = "#cbd5e1";
-
-            ctx.fillText(
-                "No matches recorded yet.",
-                centerX,
-                380
-            );
-        } else {
-            history.slice(0, 3).forEach((match, index) => {
-                const y = 355 + index * 30;
-
-                ctx.font = "13px Arial";
-
-                ctx.textAlign = "left";
-                ctx.fillStyle = "#cbd5e1";
-
-                ctx.fillText(
-                    new Date(match.date).toLocaleDateString(),
-                    85,
-                    y
-                );
-
-                ctx.textAlign = "center";
-                ctx.fillStyle =
-                    match.winner === "PLAYER"
-                        ? "#4ade80"
-                        : "#fb7185";
-
-                ctx.fillText(
-                    match.winner === "PLAYER" ? "WIN" : "LOSS",
-                    365,
-                    y
-                );
-
-                ctx.fillStyle = "#cbd5e1";
-
-                ctx.fillText(
-                    (match.difficulty || "Unknown").toUpperCase(),
-                    555,
-                    y
-                );
-
-                ctx.textAlign = "right";
-                ctx.fillStyle = "#ffffff";
-
-                ctx.fillText(
-                    `${match.playerScore} - ${match.opponentScore}`,
-                    815,
-                    y
-                );
-            });
-        }
-
-        // Footer
-        ctx.textAlign = "center";
-        ctx.font = "bold 14px Arial";
-
-        if (this.confirmClear) {
-            ctx.fillStyle = "#fb7185";
-            ctx.fillText(
-                "CLEAR ALL HISTORY? PRESS Y TO CONFIRM OR N TO CANCEL",
-                centerX,
-                460
-            );
-        } else {
-            ctx.fillStyle = "#facc15";
-            ctx.fillText(
-                "PRESS C TO CLEAR HISTORY",
-                centerX,
-                460
-            );
-        }
-
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillText(
-            "PRESS ESC TO RETURN",
-            centerX,
-            485
-        );
-
-        ctx.textAlign = "left";
+    enter() {
+        this.confirmClear = false;
     }
 
     exit() {
-        console.log("Match History: Exited");
+        this.confirmClear = false;
     }
 }
