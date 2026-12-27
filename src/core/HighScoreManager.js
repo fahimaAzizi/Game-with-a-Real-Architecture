@@ -1,75 +1,60 @@
 
-export class MatchHistoryManager {
-    constructor(storageKey = "neonPongMatchHistory") {
+export class HighScoreManager {
+    constructor(storageKey = "neonPongHighScore") {
         this.storageKey = storageKey;
-        this.maxMatches = 20;
     }
 
-    getHistory() {
+    getHighScore() {
         try {
-            const savedHistory = localStorage.getItem(this.storageKey);
+            const savedScore = localStorage.getItem(this.storageKey);
 
-            if (!savedHistory) return [];
+            if (savedScore === null) {
+                return 0;
+            }
 
-            const history = JSON.parse(savedHistory);
+            const score = Number(savedScore);
 
-            return Array.isArray(history) ? history : [];
+            return Number.isFinite(score) && score >= 0
+                ? score
+                : 0;
         } catch (error) {
-            console.error("Could not load match history:", error);
-            return [];
+            console.error("Could not load high score:", error);
+            return 0;
         }
     }
 
-    saveMatch(match) {
-        const history = this.getHistory();
+    saveScore(score) {
+        if (!Number.isFinite(score) || score < 0) {
+            throw new Error(
+                "Score must be a valid non-negative number."
+            );
+        }
 
-        const newMatch = {
-            id: Date.now(),
-            winner: match.winner,
-            playerScore: match.playerScore,
-            opponentScore: match.opponentScore,
-            playerHits: match.playerHits,
-            computerHits: match.computerHits,
-            totalRallies: match.totalRallies,
-            difficulty: match.difficulty ?? "normal",
-            date: new Date().toISOString()
-        };
+        const currentHighScore = this.getHighScore();
 
-        history.unshift(newMatch);
+        if (score > currentHighScore) {
+            try {
+                localStorage.setItem(
+                    this.storageKey,
+                    String(score)
+                );
 
-        const limitedHistory = history.slice(0, this.maxMatches);
+                return true;
+            } catch (error) {
+                console.error("Could not save high score:", error);
+            }
+        }
 
-        localStorage.setItem(
-            this.storageKey,
-            JSON.stringify(limitedHistory)
-        );
-
-        return newMatch;
+        return false;
     }
 
-    clearHistory() {
-        localStorage.removeItem(this.storageKey);
-    }
-
-    getTotalMatches() {
-        return this.getHistory().length;
-    }
-
-    getPlayerWins() {
-        return this.getHistory().filter(
-            match => match.winner === "PLAYER"
-        ).length;
-    }
-
-    getComputerWins() {
-        return this.getHistory().filter(
-            match => match.winner === "COMPUTER"
-        ).length;
-    }
-
-    getMatchesByDifficulty(difficulty) {
-        return this.getHistory().filter(
-            match => match.difficulty === difficulty
-        );
+    resetHighScore() {
+        try {
+            localStorage.removeItem(this.storageKey);
+            return true;
+        } catch (error) {
+            console.error("Could not reset high score:", error);
+            return false;
+        }
     }
 }
