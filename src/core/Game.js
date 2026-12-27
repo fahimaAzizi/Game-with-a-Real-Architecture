@@ -209,15 +209,15 @@ export class Game {
             event.preventDefault();
         }
 
-        // Main menu
-        if (this.currentStateName === GameState.MENU) {
-            if (event.key === "Enter") {
-                this.openDifficultyMenu();
-            } else if (key === "h") {
-                this.openHistory();
-            }
-        }
-
+       if (this.currentStateName === GameState.MENU) {
+    if (event.key === "Enter") {
+        this.openDifficultyMenu();
+    } else if (key === "h") {
+        this.openHistory();
+    } else {
+        this.stateManager.currentState.handleKeyDown(event);
+    }
+}
         // Match history
         else if (this.currentStateName === "HISTORY") {
             this.stateManager.currentState.handleKeyDown(event);

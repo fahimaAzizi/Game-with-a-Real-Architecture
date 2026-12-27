@@ -3,17 +3,46 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NEON PONG</title>
-    <link rel="icon" href="data:,">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="description"
+        content="NEON PONG - A modern neon arcade game built with JavaScript."
+    >
+
+    <title>NEON PONG | Arcade Game</title>
+
     <link rel="stylesheet" href="src/styles/style.css">
 </head>
+
 <body>
+    <main class="game-container">
 
-    <h1>NEON PONG</h1>
-    <p>F9 Game Development Project</p>
+        <header class="game-header">
+            <h1>NEON PONG</h1>
+            <p>THE ULTIMATE ARCADE CHALLENGE</p>
+        </header>
 
-    <canvas id="gameCanvas" width="900" height="500"></canvas>
+        <section class="game-section">
+            <canvas
+                id="gameCanvas"
+                width="900"
+                height="500"
+                aria-label="NEON PONG game canvas"
+            ></canvas>
+        </section>
+
+        <footer class="game-footer">
+            <p>Built with JavaScript and HTML Canvas</p>
+            <p>Use Arrow Up and Arrow Down to move</p>
+        </footer>
+
+    </main>
+
     <script type="module" src="src/main.js"></script>
 </body>
 </html>
