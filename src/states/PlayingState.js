@@ -12,7 +12,8 @@ export class PlayingState {
         inputManager,
         onGameOver,
         difficulty = "normal",
-        soundManager
+        soundManager,
+        winningScore = 5
     ) {
         this.ctx = ctx;
         this.canvas = canvas;
@@ -20,11 +21,11 @@ export class PlayingState {
         this.onGameOver = onGameOver;
         this.soundManager = soundManager;
 
-        this.winningScore = 5;
+        this.winningScore = winningScore;
         this.playerScore = 0;
         this.opponentScore = 0;
+        this.gameFinished = false;
 
-        // Match statistics
         this.stats = {
             playerHits: 0,
             computerHits: 0,
@@ -60,6 +61,8 @@ export class PlayingState {
     }
 
     update(deltaTime = 1 / 60) {
+        if (this.gameFinished) return;
+
         this.particles.update();
 
         const hitWall =
@@ -168,6 +171,8 @@ export class PlayingState {
             this.playerScore >= this.winningScore ||
             this.opponentScore >= this.winningScore
         ) {
+            this.gameFinished = true;
+
             const winner =
                 this.playerScore >= this.winningScore
                     ? "PLAYER"
@@ -176,7 +181,8 @@ export class PlayingState {
             this.onGameOver(
                 winner,
                 this.playerScore,
-                this.opponentScore
+                this.opponentScore,
+                this.getStatistics()
             );
         }
     }
