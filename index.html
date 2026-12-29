@@ -1,93 +1,54 @@
 
-export class SettingsManager {
-    constructor(storageKey = "neonPongSettings") {
-        this.storageKey = storageKey;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        this.defaults = {
-            soundEnabled: true,
-            difficulty: "normal",
-            winningScore: 5
-        };
+    <meta
+        name="description"
+        content="NEON PONG - A modern neon arcade game built with JavaScript."
+    >
 
-        this.settings = this.load();
-    }
+    <title>NEON PONG | Arcade Game</title>
 
-    load() {
-        try {
-            const saved = localStorage.getItem(this.storageKey);
+    <link rel="stylesheet" href="src/styles/style.css">
+</head>
 
-            if (!saved) {
-                return { ...this.defaults };
-            }
+<body>
+    <main class="game-container">
 
-            const parsed = JSON.parse(saved);
+        <header class="game-header">
+            <h1>NEON PONG</h1>
+            <p>THE ULTIMATE ARCADE CHALLENGE</p>
+        </header>
 
-            return {
-                soundEnabled:
-                    typeof parsed.soundEnabled === "boolean"
-                        ? parsed.soundEnabled
-                        : true,
+        <section class="game-section">
+            <canvas
+                id="gameCanvas"
+                width="900"
+                height="500"
+                aria-label="NEON PONG game canvas"
+            ></canvas>
+        </section>
 
-                difficulty:
-                    ["easy", "normal", "hard"].includes(parsed.difficulty)
-                        ? parsed.difficulty
-                        : "normal",
+        <section class="touch-controls" aria-label="Game movement controls">
+            <button id="moveUp" type="button" aria-label="Move paddle up">
+                ▲
+            </button>
 
-                winningScore:
-                    Number.isInteger(parsed.winningScore) &&
-                    parsed.winningScore >= 1 &&
-                    parsed.winningScore <= 21
-                        ? parsed.winningScore
-                        : 5
-            };
-        } catch (error) {
-            console.error("Settings loading failed:", error);
-            return { ...this.defaults };
-        }
-    }
+            <button id="moveDown" type="button" aria-label="Move paddle down">
+                ▼
+            </button>
+        </section>
 
-    save() {
-        try {
-            localStorage.setItem(
-                this.storageKey,
-                JSON.stringify(this.settings)
-            );
-            return true;
-        } catch (error) {
-            console.error("Settings saving failed:", error);
-            return false;
-        }
-    }
+        <footer class="game-footer">
+            <p>Keyboard: Arrow Up / Arrow Down</p>
+            <p>Mobile: Use the movement buttons</p>
+        </footer>
 
-    getSettings() {
-        return { ...this.settings };
-    }
+    </main>
 
-    setSoundEnabled(enabled) {
-        this.settings.soundEnabled = Boolean(enabled);
-        return this.save();
-    }
-
-    setDifficulty(difficulty) {
-        if (!["easy", "normal", "hard"].includes(difficulty)) {
-            throw new Error("Invalid difficulty.");
-        }
-
-        this.settings.difficulty = difficulty;
-        return this.save();
-    }
-
-    setWinningScore(score) {
-        if (!Number.isInteger(score) || score < 1 || score > 21) {
-            throw new Error("Invalid winning score.");
-        }
-
-        this.settings.winningScore = score;
-        return this.save();
-    }
-
-    resetSettings() {
-        this.settings = { ...this.defaults };
-        return this.save();
-    }
-}
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>
